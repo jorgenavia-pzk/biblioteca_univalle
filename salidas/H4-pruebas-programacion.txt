@@ -1,0 +1,234 @@
+SET
+psql:/scripts/pruebas-programacion.sql:16: NOTICE:  schema "pg_temp" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+ verificar 
+-----------
+ 
+(1 row)
+
+ verificar 
+-----------
+ 
+(1 row)
+
+ verificar 
+-----------
+ 
+(1 row)
+
+ verificar 
+-----------
+ 
+(1 row)
+
+ verificar 
+-----------
+ 
+(1 row)
+
+ verificar 
+-----------
+ 
+(1 row)
+
+ verificar 
+-----------
+ 
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:87: NOTICE:  Préstamo 351 registrado: copia 2 de "Pedro Páramo", vence el 2026-12-13
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:99: NOTICE:  Préstamo 352 registrado: copia 1 de "El origen de las especies", vence el 2026-12-13
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:116: NOTICE:  Préstamo 355 registrado: copia 2 de "Crónica de una muerte anunciada", vence el 2026-12-13
+psql:/scripts/pruebas-programacion.sql:116: NOTICE:  Préstamo 356 registrado: copia 2 de "Pedro Páramo", vence el 2026-12-13
+psql:/scripts/pruebas-programacion.sql:116: NOTICE:  Préstamo 357 registrado: copia 2 de "Ficciones", vence el 2026-12-13
+ probar 
+--------
+ 
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:122: NOTICE:  Préstamo 359 registrado: copia 2 de "Crónica de una muerte anunciada", vence el 2026-12-13
+psql:/scripts/pruebas-programacion.sql:122: NOTICE:  Préstamo 360 registrado: copia 2 de "Pedro Páramo", vence el 2026-12-13
+psql:/scripts/pruebas-programacion.sql:122: NOTICE:  Préstamo 361 registrado: copia 2 de "Ficciones", vence el 2026-12-13
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:164: NOTICE:  Préstamo 338 devuelto con 16 día(s) de retraso
+ probar 
+--------
+ 
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:166: NOTICE:  Préstamo 335 devuelto con 26 día(s) de retraso
+ probar 
+--------
+ 
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:171: NOTICE:  Préstamo 338 devuelto con 16 día(s) de retraso
+psql:/scripts/pruebas-programacion.sql:171: NOTICE:  Préstamo 370 registrado: copia 2 de "Pedro Páramo", vence el 2026-12-13
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+ probar 
+--------
+ 
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:202: NOTICE:  Préstamo 371 registrado: copia 2 de "Pedro Páramo", vence el 2026-12-13
+psql:/scripts/pruebas-programacion.sql:202: NOTICE:  Préstamo 371 devuelto a tiempo
+DO
+ verificar 
+-----------
+ 
+(1 row)
+
+ verificar 
+-----------
+ 
+(1 row)
+
+ correctas | fallidas | total 
+-----------+----------+-------
+        36 |        0 |    36
+(1 row)
+
+ n  | resultado |                                        prueba                                        |                                                             detalle                                                              
+----+-----------+--------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------
+  1 | ✓         | lector_en_mora: Valentina (1 vencido)                                                | obtenido=true esperado=true
+  2 | ✓         | lector_en_mora: Juan David (2 vencidos)                                              | obtenido=true esperado=true
+  3 | ✓         | lector_en_mora: Mariana (sin préstamos)                                              | obtenido=false esperado=false
+  4 | ✓         | lector_en_mora: devuelto tarde NO es mora (Santiago)                                 | obtenido=false esperado=false
+  5 | ✓         | lector_en_mora: el que vence hoy NO es mora (a la fecha de vencimiento)              | obtenido=false esperado=false
+  6 | ✓         | prestamos_abiertos: Juan David = 3                                                   | obtenido=3 esperado=3
+  7 | ✓         | prestamos_abiertos: Sebastián = 0                                                    | obtenido=0 esperado=0
+  8 | ✓         | registrar_prestamo: caso feliz (Mariana, Pedro Páramo)                               | pasó como se esperaba
+  9 | ✓         | registrar_prestamo: documento inexistente                                            | falló como se esperaba: No existe un lector con documento 1999999999
+ 10 | ✓         | registrar_prestamo: ISBN inexistente                                                 | falló como se esperaba: No existe un libro con ISBN 9789999999999
+ 11 | ✓         | registrar_prestamo: usuario que registra inexistente                                 | falló como se esperaba: No existe el usuario nadie que registra el préstamo
+ 12 | ✓         | registrar_prestamo: sin copias disponibles (libro de 1 copia ya prestado)            | falló como se esperaba: No hay copias disponibles de "El origen de las especies"
+ 13 | ✓         | registrar_prestamo: libro inactivo                                                   | falló como se esperaba: El libro "Pedro Páramo" está inactivo y no se presta
+ 14 | ✓         | registrar_prestamo: lector en mora (Valentina)                                       | falló como se esperaba: El lector Valentina López Díaz está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+ 15 | ✓         | registrar_prestamo: lector en mora (Camila, 2 días)                                  | falló como se esperaba: El lector Camila Hernández Torres está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+ 16 | ✓         | registrar_prestamo: máximo 3 abiertos (3 pasan, el 4.º no)                           | falló como se esperaba: El lector Mariana Gómez Rojas ya tiene 3 préstamos abiertos (máximo permitido)
+ 17 | ✓         | registrar_prestamo: exactamente 3 abiertos sí se permite                             | pasó como se esperaba
+ 18 | ✓         | registrar_prestamo: copia dañada no se presta (único ejemplar)                       | falló como se esperaba: No hay copias disponibles de "El origen de las especies"
+ 19 | ✓         | trigger: INSERT directo a lector en mora (Camila)                                    | falló como se esperaba: El lector Camila Hernández Torres está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+ 20 | ✓         | trigger: INSERT directo, lector limpio (Mariana) pasa                                | pasó como se esperaba
+ 21 | ✓         | trigger: id_lector con rol BIBLIOTECARIO                                             | falló como se esperaba: El usuario 22 no es un lector (rol BIBLIOTECARIO): solo un LECTOR puede tener préstamos
+ 22 | ✓         | trigger: id_registra con rol LECTOR                                                  | falló como se esperaba: El usuario 2 (rol LECTOR) no puede registrar préstamos: debe ser BIBLIOTECARIO
+ 23 | ✓         | trigger: id_registra con rol ADMINISTRADOR                                           | falló como se esperaba: El usuario 21 (rol ADMINISTRADOR) no puede registrar préstamos: debe ser BIBLIOTECARIO
+ 24 | ✓         | trigger: copia PERDIDA                                                               | falló como se esperaba: La copia 2 del libro 3 tiene condición PERDIDO y no se puede prestar
+ 25 | ✓         | trigger: la misma copia no se presta dos veces (índice único parcial)                | falló como se esperaba: duplicate key value violates unique constraint "prestamo_copia_abierta_uk"
+ 26 | ✓         | registrar_devolucion: caso feliz (préstamo en mora de Valentina)                     | pasó como se esperaba
+ 27 | ✓         | registrar_devolucion: un lector en mora SÍ puede devolver (el trigger no lo bloquea) | pasó como se esperaba
+ 28 | ✓         | registrar_devolucion: al devolver el vencido, Valentina puede pedir otro libro       | pasó como se esperaba
+ 29 | ✓         | registrar_devolucion: préstamo ya devuelto                                           | falló como se esperaba: El préstamo 324 ya fue devuelto el 2026-09-30
+ 30 | ✓         | registrar_devolucion: préstamo inexistente                                           | falló como se esperaba: No existe el préstamo 999999
+ 31 | ✓         | registrar_devolucion: recibe un ADMINISTRADOR                                        | falló como se esperaba: El usuario 21 (rol ADMINISTRADOR) no puede recibir devoluciones: debe ser BIBLIOTECARIO
+ 32 | ✓         | antes/después: disponibles de Pedro Páramo antes del préstamo                        | obtenido=1 esperado=1
+ 33 | ✓         | antes/después: disponibles después de prestar                                        | obtenido=0 esperado=0
+ 34 | ✓         | antes/después: disponibles después de devolver                                       | obtenido=1 esperado=1
+ 35 | ✓         | las pruebas no dejaron préstamos                                                     | obtenido=28 esperado=28
+ 36 | ✓         | las pruebas no dejaron préstamos abiertos                                            | obtenido=19 esperado=19
+(36 rows)
+
