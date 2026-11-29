@@ -231,3 +231,31 @@ postgres/scripts/datos/     CSV (semilla del curso y propios)
 pgadmin/                    versiones de los scripts para pegar en el Query Tool
 salidas/                    salidas reales de psql
 ```
+
+## Lógica en la base de datos (Hito 4)
+
+Las reglas que el esquema no puede garantizar solo (dependen de otras filas u otras tablas) viven en la base, en `postgres/scripts/programacion.sql` (copia idéntica en `postgres/init/02_programacion.sql`, así una base vacía queda creada con todo). Regla de reparto: el **trigger** impone lo que debe cumplirse siempre, entre por la puerta que entre (el procedimiento, la API de M7 o un `INSERT` a mano); el **procedimiento** es el caso de uso completo, con mensajes claros.
+
+| Objeto | Tipo | Tabla y evento | Regla que implementa |
+|---|---|---|---|
+| `plazo_prestamo()` | función | — | Plazo del préstamo: 14 días (regla 3.2), escrito una sola vez |
+| `max_prestamos_abiertos()` | función | — | Máximo de 3 préstamos abiertos por lector (regla 3.2) |
+| `prestamos_abiertos(lector)` | función | — | Cuenta los préstamos sin devolver de un lector |
+| `lector_en_mora(lector, hoy)` | función | — | Mora: préstamo abierto con `fecha_vencimiento < hoy` (misma definición de `reporte_morosos`) |
+| `validar_prestamo()` + **`prestamo_validar`** | función + trigger `BEFORE` | `prestamo`, `INSERT` y `UPDATE OF id_recibe` | Lector con rol LECTOR y activo; registra y recibe un BIBLIOTECARIO; copia en condición BUENO; si el préstamo queda abierto: lector sin mora y con menos de 3 abiertos |
+| `registrar_prestamo(documento, isbn, usuario)` | procedimiento | — | Caso de uso 3.1: busca lector y libro, elige la primera copia disponible, fija el vencimiento y registra el préstamo; avisa si falta lector, libro o copia |
+| `registrar_devolucion(id_prestamo, usuario)` | procedimiento | — | Cierra el préstamo (fecha e id de quien recibe) y avisa si hubo retraso; la copia vuelve a figurar disponible y el lector sale de la mora por cálculo, sin columnas que mantener |
+
+- **No hay trigger `AFTER` de mantenimiento:** el Hito 3 decidió no desnormalizar nada (`disponibles` y la mora se calculan), así que no hay dato derivado que mantener (`entregas/S20/NORMALIZACION.md`, sección 5).
+- Un lector en mora **sí puede devolver**: el trigger no revalida mora ni máximo en la devolución.
+- **`datos-prueba.sql` suspende `prestamo_validar` mientras carga** y lo reactiva antes del `COMMIT`: los datos de prueba construyen a propósito lectores en mora o con 3 abiertos (para los reportes) y el trigger los rechazaría.
+- Pendiente fuera de este Hito: que todo libro tenga al menos un autor (`libro_autor`).
+
+**Probar** (36 casos que deben pasar o fallar, con el resultado esperado; cada uno se deshace solo):
+
+```powershell
+docker compose exec postgres psql -U curso -d curso -f /scripts/programacion.sql
+docker compose exec postgres psql -U curso -d curso -f /scripts/pruebas-programacion.sql
+```
+
+Salida en `salidas/H4-pruebas-programacion.txt`. **Evidencia** (consulta antes, operación y consulta después, con los datos del proyecto): `entregas/H4/evidencia.sql`, con salida en `salidas/H4-evidencia.txt`; al terminar de grabarla, volver a correr `datos-prueba.sql`. En pgAdmin: `pgadmin/programacion-pgadmin.sql`, `pgadmin/pruebas-programacion-pgadmin.sql`.

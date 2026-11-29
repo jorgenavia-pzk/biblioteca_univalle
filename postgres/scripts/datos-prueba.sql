@@ -19,6 +19,16 @@ SET search_path TO biblioteca, public;
 
 BEGIN;
 
+-- Hito 4: si programacion.sql ya está instalado, el trigger prestamo_validar rechaza préstamos a lectores en mora o con 3 abiertos.
+-- Estos datos de prueba construyen ESOS estados a propósito (para los reportes), así que el trigger se suspende durante la carga
+-- y se vuelve a activar antes del COMMIT. Si el trigger no existe todavía, no pasa nada.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'biblioteca.prestamo'::regclass AND tgname = 'prestamo_validar') THEN
+        ALTER TABLE biblioteca.prestamo DISABLE TRIGGER prestamo_validar;
+    END IF;
+END $$;
+
 -- 1. Cuentas de prueba de los otros tres perfiles (clave de las tres: Prueba2026*, guardada con hash)
 INSERT INTO usuario (documento, nombres, apellidos, correo, telefono, username, password, id_rol)
 SELECT '3000000002', 'Alberto', 'Administrador', 'administrador@correo-ejemplo.edu.co', '3003000002',
@@ -87,6 +97,14 @@ JOIN usuario lec ON lec.documento = v.documento
 CROSS JOIN (SELECT id_usuario FROM usuario WHERE username = 'bibliotecario') AS bib;
 
 -- 4. Nada que marcar: desde el Hito 3 "prestado" no se guarda en ejemplar, se calcula (vista ejemplar_situacion)
+
+-- Hito 4: se reactiva el trigger suspendido arriba
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'biblioteca.prestamo'::regclass AND tgname = 'prestamo_validar') THEN
+        ALTER TABLE biblioteca.prestamo ENABLE TRIGGER prestamo_validar;
+    END IF;
+END $$;
 
 COMMIT;
 

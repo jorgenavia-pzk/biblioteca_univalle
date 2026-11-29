@@ -1,0 +1,130 @@
+SET
+                             paso                             
+--------------------------------------------------------------
+ 1. ANTES: Pedro Páramo (2 copias) y los préstamos de Mariana
+(1 row)
+
+     isbn      |    titulo    | total_copias | disponibles 
+---------------+--------------+--------------+-------------
+ 9780000000005 | Pedro Páramo |            2 |           1
+(1 row)
+
+ abiertos_mariana | en_mora 
+------------------+---------
+                0 | f
+(1 row)
+
+                               paso                               
+------------------------------------------------------------------
+ 2. PROCEDIMIENTO: el bibliotecario presta Pedro Páramo a Mariana
+(1 row)
+
+psql:/scripts/entregas/H4/evidencia.sql:17: NOTICE:  Préstamo 315 registrado: copia 2 de "Pedro Páramo", vence el 2026-12-13
+CALL
+                               paso                               
+------------------------------------------------------------------
+ 3. DESPUÉS: una copia menos disponible y un préstamo abierto más
+(1 row)
+
+     isbn      |    titulo    | total_copias | disponibles 
+---------------+--------------+--------------+-------------
+ 9780000000005 | Pedro Páramo |            2 |           0
+(1 row)
+
+ abiertos_mariana 
+------------------
+                1
+(1 row)
+
+ id_prestamo | numero_copia | fecha_prestamo | fecha_vencimiento | fecha_devolucion 
+-------------+--------------+----------------+-------------------+------------------
+         315 |            2 | 2026-11-29     | 2026-12-13        | 
+(1 row)
+
+                                       paso                                        
+-----------------------------------------------------------------------------------
+ 4. EL TRIGGER RECHAZA (debe fallar): Valentina está en mora, por el procedimiento
+(1 row)
+
+ documento  |  nombres   |    apellidos     
+------------+------------+------------------
+ 1000000005 | Camila     | Hernández Torres
+ 1000000003 | Valentina  | López Díaz
+ 1000000004 | Juan David | Martínez Ruiz
+(3 rows)
+
+psql:/scripts/entregas/H4/evidencia.sql:27: ERROR:  El lector Valentina López Díaz está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+CONTEXT:  PL/pgSQL function validar_prestamo() line 39 at RAISE
+SQL statement "INSERT INTO prestamo (id_lector, id_libro, numero_copia, id_registra, fecha_prestamo, fecha_vencimiento)
+    VALUES (v_lector, v_libro, v_copia, v_biblio, CURRENT_DATE, v_vence)      -- aquí actúa prestamo_validar
+    RETURNING id_prestamo"
+PL/pgSQL function registrar_prestamo(character varying,character varying,character varying) line 40 at SQL statement
+                                                           paso                                                            
+---------------------------------------------------------------------------------------------------------------------------
+ 5. EL TRIGGER RECHAZA (debe fallar): un INSERT directo para Camila (en mora) se salta el procedimiento pero no el trigger
+(1 row)
+
+psql:/scripts/entregas/H4/evidencia.sql:31: ERROR:  El lector Camila Hernández Torres está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+CONTEXT:  PL/pgSQL function validar_prestamo() line 39 at RAISE
+                                  paso                                   
+-------------------------------------------------------------------------
+ 6. EL TRIGGER RECHAZA (debe fallar): quien registra no es BIBLIOTECARIO
+(1 row)
+
+psql:/scripts/entregas/H4/evidencia.sql:35: ERROR:  El usuario 21 (rol ADMINISTRADOR) no puede registrar préstamos: debe ser BIBLIOTECARIO
+CONTEXT:  PL/pgSQL function validar_prestamo() line 25 at RAISE
+                                             paso                                             
+----------------------------------------------------------------------------------------------
+ 7. MÁXIMO DE 3: Mariana ya tiene 1; con 2 más llega a 3 y el cuarto se rechaza (debe fallar)
+(1 row)
+
+psql:/scripts/entregas/H4/evidencia.sql:38: NOTICE:  Préstamo 319 registrado: copia 2 de "Crónica de una muerte anunciada", vence el 2026-12-13
+CALL
+psql:/scripts/entregas/H4/evidencia.sql:39: NOTICE:  Préstamo 320 registrado: copia 2 de "Ficciones", vence el 2026-12-13
+CALL
+ abiertos_mariana 
+------------------
+                3
+(1 row)
+
+psql:/scripts/entregas/H4/evidencia.sql:41: ERROR:  El lector Mariana Gómez Rojas ya tiene 3 préstamos abiertos (máximo permitido)
+CONTEXT:  PL/pgSQL function validar_prestamo() line 42 at RAISE
+SQL statement "INSERT INTO prestamo (id_lector, id_libro, numero_copia, id_registra, fecha_prestamo, fecha_vencimiento)
+    VALUES (v_lector, v_libro, v_copia, v_biblio, CURRENT_DATE, v_vence)      -- aquí actúa prestamo_validar
+    RETURNING id_prestamo"
+PL/pgSQL function registrar_prestamo(character varying,character varying,character varying) line 40 at SQL statement
+                                  paso                                   
+-------------------------------------------------------------------------
+ 8. DEVOLUCIÓN: Valentina devuelve su préstamo vencido y sale de la mora
+(1 row)
+
+ en_mora_antes | abiertos_antes 
+---------------+----------------
+ t             |              2
+(1 row)
+
+psql:/scripts/entregas/H4/evidencia.sql:52: NOTICE:  Préstamo 302 devuelto con 16 día(s) de retraso
+DO
+ en_mora_despues | abiertos_despues 
+-----------------+------------------
+ f               |                1
+(1 row)
+
+ documento  |  nombres   |    apellidos     
+------------+------------+------------------
+ 1000000005 | Camila     | Hernández Torres
+ 1000000004 | Juan David | Martínez Ruiz
+(2 rows)
+
+                 paso                 
+--------------------------------------
+ 9. Y ahora SÍ puede pedir otro libro
+(1 row)
+
+psql:/scripts/entregas/H4/evidencia.sql:57: NOTICE:  Préstamo 322 registrado: copia 2 de "Los detectives salvajes", vence el 2026-12-13
+CALL
+                                    paso                                    
+----------------------------------------------------------------------------
+ 10. Al terminar: correr datos-prueba.sql para dejar los datos como estaban
+(1 row)
+
