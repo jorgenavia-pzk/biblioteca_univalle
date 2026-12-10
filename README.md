@@ -1,5 +1,14 @@
 # Biblioteca — Proyecto final de Bases de Datos (Universidad del Valle)
 
+**750006C Bases de Datos · Universidad del Valle · Grupo 08**
+
+| Integrante | Código | Correo |
+|---|---|---|
+| Paulo Esteban Ordoñez Gutierrez | 2517885 | paulo.ordonez@correounivalle.edu.co |
+| Yoskar Alomia Alvarado | 2521297 | yoskar.alomia@correounivalle.edu.co |
+| Jorge Luis Navia López | 2519528 | jorge.luis.navia@correounivalle.edu.co |
+| Anthony Alejandro Mora Melo | 2517317 | anthony.mora@correounivalle.edu.co |
+
 Sistema de gestión de biblioteca sobre PostgreSQL 16. Esta guía deja el entorno **igual para todo el equipo**. Síganla en orden y no se salten la verificación de cada paso.
 
 > **Idea clave:** `git pull` solo trae archivos. Cada integrante crea **su propia base de datos local** con Docker (pasos 2 y 3) y la **conecta a su pgAdmin** (paso 4). Los datos no viajan por git; los scripts sí.
