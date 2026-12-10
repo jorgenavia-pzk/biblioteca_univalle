@@ -10,3 +10,7 @@ postgres/data/*
 # Archivos del sistema operativo y del editor
 .DS_Store
 Thumbs.db
+
+# API (Hito 5): dependencias de Node y respaldos de la base
+api/node_modules/
+*.dump

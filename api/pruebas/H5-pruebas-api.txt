@@ -1,0 +1,113 @@
+
+> api-biblioteca-g08@1.0.0 test
+> node pruebas/probar-api.mjs
+
+
+Sesión y seguridad general
+  ✔ 401 GET    /libros  sin token → 401 · Debe iniciar sesión (encabezado Authorization: Bearer <token>)
+  ✔ 401 GET    /libros  token inventado → 401 · Debe iniciar sesión (encabezado Authorization: Bearer <token>)
+  ✔ 401 POST   /login  contraseña equivocada → 401 · Usuario o contraseña incorrectos
+  ✔ 401 POST   /login  usuario que no existe → 401 con el mismo mensaje · Usuario o contraseña incorrectos
+  ✔ 400 POST   /login  login sin contraseña → 400 · Faltan datos obligatorios: contrasena
+  ✔ 400 POST   /login  cuerpo que no es JSON → 400 · El cuerpo de la petición no es un JSON válido
+  ✔ 200 POST   /login  login bibliotecario → 200
+  ✔ 404 GET    /no-existe  ruta que no existe → 404 · No existe la ruta GET /no-existe. Documentación: /docs
+  ✔ 200 GET    /openapi.json  documento OpenAPI → 200
+  ✔ 200 GET    /sesion  GET /sesion de la lectora
+
+Lector (Valentina, 1000000003)
+  ✔ 200 GET    /libros  catálogo: 32 libros activos · 32 fila(s)
+  ✔ 200 GET    /libros?q=borges  buscar "borges": Ficciones y El Aleph · 2 fila(s)
+  ✔ 200 GET    /libros/9780000000007  consultar Ficciones
+  ✔ 404 GET    /libros/9780000000099  libro que no existe → 404 · No existe un libro con ese ISBN
+  ✔ 200 GET    /mis-prestamos  su historial: 3 préstamos, 1 en mora de 16 días · 3 fila(s)
+  ✔ 200 GET    /libros?q='%20OR%20true%20--  inyección SQL en la búsqueda: no devuelve nada · 0 fila(s)
+  ✔ 403 POST   /libros  crear un libro → 403 · El perfil lector no puede usar esta ruta
+  ✔ 403 GET    /prestamos  ver préstamos de todos → 403 · El perfil lector no puede usar esta ruta
+  ✔ 403 GET    /lectores/1000000004/prestamos  historial de otro lector por URL → 403 · El perfil lector no puede usar esta ruta
+  ✔ 403 GET    /reportes/morosos  reporte de morosos → 403 · El perfil lector no puede usar esta ruta
+
+Bibliotecario: lectores
+  ✔ 200 GET    /lectores?en_mora=true  lectores en mora: Valentina, Juan David y Camila · 3 fila(s)
+  ✔ 201 POST   /lectores  registrar un lector → 201
+  ✔ 409 POST   /lectores  mismo correo con mayúsculas → 409 · Ya existe un usuario con ese correo
+  ✔ 409 POST   /lectores  mismo documento → 409 · Ya existe un usuario con ese documento
+  ✔ 400 POST   /lectores  correo sin @ → 400 · El correo no tiene un formato válido
+  ✔ 400 POST   /lectores  documento de 3 dígitos → 400 · El documento debe tener entre 6 y 15 dígitos
+  ✔ 400 POST   /lectores  faltan los nombres → 400 · Faltan datos obligatorios: nombres
+  ✔ 200 PUT    /lectores/743109882  modificar el lector → 200
+  ✔ 404 PUT    /lectores/3000000002  modificar un documento que no es de un lector → 404 · No existe un lector con ese documento
+  ✔ 200 GET    /mis-prestamos  el lector nuevo ve su historial vacío · 0 fila(s)
+
+Bibliotecario: préstamos y devoluciones (procedimientos y trigger del Hito 4)
+  ✔ 201 POST   /prestamos  prestar Harry Potter al lector nuevo → 201
+  ✔ 422 POST   /prestamos  Camila está en mora → 422 (trigger) · El lector Camila Hernández Torres está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+  ✔ 422 POST   /prestamos  Juan David: en mora y con 3 abiertos → 422 (trigger) · El lector Juan David Martínez Ruiz está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+  ✔ 422 POST   /prestamos  libro que no existe → 422 (procedimiento) · No existe un libro con ISBN 9780000000099
+  ✔ 400 POST   /prestamos  falta el ISBN → 400 · Faltan datos obligatorios: isbn
+  ✔ 422 DELETE /lectores/743109882  dar de baja al lector con un préstamo abierto → 422 · El lector Laura Sofía Ríos Mejía tiene 1 préstamo(s) abierto(s): debe devolverlos antes de darse de baja
+  ✔ 200 GET    /prestamos?abiertos=true&documento=743109882  préstamos abiertos del lector nuevo: 1 · 1 fila(s)
+  ✔ 200 GET    /prestamos/33  consultar el préstamo
+  ✔ 200 POST   /prestamos/33/devolucion  registrar la devolución → 200
+  ✔ 422 POST   /prestamos/33/devolucion  devolverlo otra vez → 422 · El préstamo 33 ya fue devuelto el 2026-12-10
+  ✔ 400 POST   /prestamos/abc/devolucion  id que no es un número → 400 · Dato con formato inválido: invalid input syntax for type integer: "abc"
+  ✔ 404 POST   /prestamos/999999/devolucion  préstamo que no existe → 404 · No existe el préstamo 999999
+  ✔ 200 GET    /mis-prestamos  el lector ve el préstamo devuelto en su historial · 1 fila(s)
+  ✔ 204 DELETE /lectores/743109882  dar de baja al lector (ya sin préstamos) → 204
+  ✔ 401 GET    /mis-prestamos  al darlo de baja, su sesión deja de servir → 401 · Debe iniciar sesión (encabezado Authorization: Bearer <token>)
+  ✔ 401 POST   /login  un lector inactivo no inicia sesión → 401 · Usuario o contraseña incorrectos
+  ✔ 422 POST   /prestamos  un lector inactivo no recibe préstamos → 422 (trigger) · El lector Laura Sofía Ríos Mejía está inactivo y no puede pedir préstamos
+  ✔ 200 PATCH  /lectores/743109882  reactivar al lector → 200
+
+Bibliotecario: libros y copias
+  ✔ 201 POST   /libros  agregar un libro con 2 copias → 201
+  ✔ 409 POST   /libros  el mismo ISBN otra vez → 409 · Ya existe un libro con ese ISBN
+  ✔ 400 POST   /libros  ISBN de 10 dígitos → 400 · El ISBN debe tener exactamente 13 dígitos
+  ✔ 400 POST   /libros  sin autores → 400 · El libro debe tener al menos un autor
+  ✔ 400 POST   /libros  año en el futuro → 400 · El año de publicación debe ser un número entre 1450 y 2026 (un libro del catálogo ya está publicado)
+  ✔ 200 PUT    /libros/9789543109882  modificar el libro (otro autor) → 200
+  ✔ 201 POST   /libros/9789543109882/ejemplares  agregar 1 copia → 201 (copia número 3) · 1 fila(s)
+  ✔ 200 PATCH  /libros/9789543109882/ejemplares/1  marcar la copia 1 como DANADO → 200
+  ✔ 400 PATCH  /libros/9789543109882/ejemplares/1  condición que no existe → 400 · condicion debe ser una de: BUENO, DANADO, PERDIDO
+  ✔ 200 GET    /libros/9789543109882  el bibliotecario ve las copias y su situación
+  ✔ 204 DELETE /libros/9789543109882  dar de baja el libro → 204
+  ✔ 404 GET    /libros/9789543109882  el lector ya no lo ve → 404 · No existe un libro con ese ISBN
+  ✔ 422 POST   /prestamos  un libro inactivo no se presta → 422 (procedimiento) · El libro "El coronel no tiene quien le escriba" está inactivo y no se presta
+  ✔ 404 DELETE /libros/9780000000099  libro que no existe → 404 · No existe un libro con ese ISBN
+  ✔ 403 GET    /reportes/morosos  los reportes no son del bibliotecario → 403 · El perfil bibliotecario no puede usar esta ruta
+  ✔ 403 GET    /cuentas  las cuentas no son del bibliotecario → 403 · El perfil bibliotecario no puede usar esta ruta
+
+Administrador: cuentas del personal
+  ✔ 200 GET    /cuentas  listar las cuentas del personal (sin hash) · 4 fila(s)
+  ✔ 400 POST   /cuentas  contraseña de menos de 8 caracteres → 400 · La contraseña debe tener al menos 8 caracteres
+  ✔ 422 POST   /cuentas  crear un ADMINISTRADOR → 422 (regla de la base) · El administrador solo crea cuentas de BIBLIOTECARIO o AUDITOR (perfil recibido: ADMINISTRADOR)
+  ✔ 201 POST   /cuentas  crear una cuenta de bibliotecario → 201, sin el hash
+  ✔ 409 POST   /cuentas  el mismo usuario otra vez → 409 · Ya existe una cuenta con ese nombre de usuario
+  ✔ 200 POST   /login  la cuenta nueva inicia sesión → 200
+  ✔ 422 POST   /mi-cuenta/contrasena  cambiar la propia contraseña con la actual equivocada → 422 · La contraseña actual no coincide
+  ✔ 204 POST   /mi-cuenta/contrasena  cambiar la propia contraseña → 204
+  ✔ 401 POST   /login  la contraseña anterior ya no sirve → 401 · Usuario o contraseña incorrectos
+  ✔ 200 PATCH  /cuentas/36  desactivar la cuenta → 200
+  ✔ 401 GET    /sesion  su sesión deja de servir → 401 · Debe iniciar sesión (encabezado Authorization: Bearer <token>)
+  ✔ 401 POST   /login  la cuenta desactivada no inicia sesión → 401 · Usuario o contraseña incorrectos
+  ✔ 404 PATCH  /cuentas/1  PATCH a una cuenta de lectora (id 1) → 404 · No existe una cuenta de bibliotecario o auditor con ese id
+  ✔ 400 PATCH  /cuentas/36  PATCH sin datos → 400 · Envíe activo, contrasena o ambos
+  ✔ 403 POST   /prestamos  el administrador no presta libros → 403 · El perfil administrador no puede usar esta ruta
+
+Auditor: reportes
+  ✔ 200 GET    /reportes  lista de reportes: 4 · 4 fila(s)
+  ✔ 200 GET    /reportes/libros-mas-prestados  reporte 1: libros más prestados · 22 fila(s)
+  ✔ 200 GET    /reportes/lectores-que-mas-leen  reporte 2: Mariana y Santiago con 3 · 2 fila(s)
+  ✔ 200 GET    /reportes/morosos  reporte 3: 3 morosos · 3 fila(s)
+  ✔ 200 GET    /reportes/prestamos-en-mora  reporte 4: 4 préstamos en mora (26, 16, 6 y 2 días) · 4 fila(s)
+  ✔ 404 GET    /reportes/libros  reporte que no existe → 404 · No existe el reporte "libros". Reportes: libros-mas-prestados, lectores-que-mas-leen, morosos, prestamos-en-mora
+  ✔ 404 GET    /reportes/usuario%3B%20DROP%20TABLE%20libro  nombre de vista inventado → 404 (lista blanca) · No existe el reporte "usuario; DROP TABLE libro". Reportes: libros-mas-prestados, lectores-que-mas-leen, morosos, prestamos-en-mora
+  ✔ 403 PUT    /libros/9780000000007  el auditor no modifica libros → 403 · El perfil auditor no puede usar esta ruta
+  ✔ 403 GET    /lectores  el auditor no ve lectores → 403 · El perfil auditor no puede usar esta ruta
+
+Cierre de sesión
+  ✔ 204 POST   /logout  logout → 204
+  ✔ 401 GET    /reportes  el token cerrado ya no sirve → 401 · Debe iniciar sesión (encabezado Authorization: Bearer <token>)
+
+Resultado: 90 pasaron, 0 fallaron.
+Para dejar los préstamos y reportes como al principio: correr otra vez datos-prueba.sql.

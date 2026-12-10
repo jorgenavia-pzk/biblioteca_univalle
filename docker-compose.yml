@@ -1,10 +1,12 @@
-# Contenedor PostgreSQL propio del proyecto biblioteca (independiente de entorno-docker).
+# Contenedores del proyecto biblioteca (independientes de entorno-docker).
 #
-#   Levantar:        docker compose up -d --wait    (espera a que el esquema termine de crearse)
-#   Ver el arranque: docker compose logs postgres
-#   Entrar a psql:   docker compose exec postgres psql -U curso -d curso
-#   Apagar:          docker compose down        (los datos se conservan)
-#   Empezar de cero: docker compose down -v     (BORRA solo los datos de ESTE proyecto)
+#   Levantar la base:  docker compose up -d --wait    (espera a que el esquema termine de crearse)
+#   Levantar la API:   docker compose up -d api       (Hito 5; la primera vez tarda porque hace npm install)
+#   Ver el arranque:   docker compose logs postgres   /   docker compose logs -f api
+#   Entrar a psql:     docker compose exec postgres psql -U curso -d curso
+#   Probar la API:     docker compose exec api npm test
+#   Apagar:            docker compose down        (los datos se conservan)
+#   Empezar de cero:   docker compose down -v     (BORRA solo los datos de ESTE proyecto)
 #
 # Conexión desde pgAdmin: host localhost, puerto 5433, base curso, usuario curso, contraseña la de abajo.
 
@@ -20,7 +22,7 @@ services:
       - "5433:5432"                 # 5433 afuera para no chocar con el contenedor de entorno-docker (5432)
     volumes:
       - biblioteca_pgdata:/var/lib/postgresql/data
-      - ./postgres/init:/docker-entrypoint-initdb.d:ro   # 01_esquema.sql corre solo, una vez, con la base vacía
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro   # init/*.sql corren solos, una vez, con la base vacía
       - ./postgres/scripts:/scripts:ro                   # cargas, reportes y CSV (dentro del contenedor: /scripts)
     healthcheck:                    # "listo" = terminó de crear el esquema y acepta conexiones por red
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U curso -d curso"]
@@ -28,5 +30,30 @@ services:
       timeout: 3s
       retries: 30
 
+  # API REST (Hito 5). Está en el perfil "api" para que "docker compose up -d --wait" siga levantando solo la base:
+  # la API se levanta aparte con "docker compose up -d api" (arranca la base si hace falta).
+  # Se conecta a la base con los roles g08_* (nunca como curso) y comprueba al arrancar que ninguno sea superusuario.
+  api:
+    image: node:22-alpine
+    container_name: biblioteca_api
+    profiles: ["api"]
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm start"
+    environment:
+      PGHOST: postgres              # dentro de Docker la base es el servicio "postgres", puerto 5432
+      PGPORT: "5432"
+      PGDATABASE: curso
+      # Contraseñas de los roles: por defecto las de desarrollo de roles.sql (api/src/db.js). Para cambiarlas:
+      # DB_CLAVE_LECTOR, DB_CLAVE_BIBLIOTECARIO, DB_CLAVE_ADMINISTRADOR, DB_CLAVE_AUDITOR, DB_CLAVE_AUTENTICADOR
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./api:/app
+      - api_node_modules:/app/node_modules     # node_modules queda en un volumen (no en la carpeta del repo)
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   biblioteca_pgdata:
+  api_node_modules:
