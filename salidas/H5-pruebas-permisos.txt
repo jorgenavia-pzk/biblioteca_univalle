@@ -1,0 +1,211 @@
+SET
+
+==================== g08_lector ====================
+SET
+-- L1 pasa: el catálogo (32 libros activos)
+ libros_activos 
+----------------
+             32
+(1 row)
+
+-- L2 pasa: el historial de Valentina (3 préstamos: 1 devuelto, 1 en mora, 1 abierto)
+             titulo              |  estado  | dias_mora 
+---------------------------------+----------+-----------
+ Crónica de una muerte anunciada | ABIERTO  |         0
+ La sombra del viento            | EN MORA  |        16
+ Cien años de soledad            | DEVUELTO |         0
+(3 rows)
+
+-- L3 falla: permission denied for table usuario
+psql:/scripts/pruebas-permisos.sql:23: ERROR:  permission denied for table usuario
+-- L4 falla: permission denied for table prestamo
+psql:/scripts/pruebas-permisos.sql:25: ERROR:  permission denied for table prestamo
+-- L5 falla: permission denied for view reporte_morosos
+psql:/scripts/pruebas-permisos.sql:27: ERROR:  permission denied for view reporte_morosos
+-- L6 falla: permission denied for procedure registrar_prestamo
+psql:/scripts/pruebas-permisos.sql:29: ERROR:  permission denied for procedure registrar_prestamo
+-- L7 falla: permission denied for function cuenta_para_login (no puede leer hashes)
+psql:/scripts/pruebas-permisos.sql:31: ERROR:  permission denied for function cuenta_para_login
+RESET
+
+==================== g08_bibliotecario ====================
+SET
+-- B1 pasa: lectores en mora, por la vista (Camila, Valentina, Juan David)
+ documento  |  nombres   | prestamos_abiertos | en_mora 
+------------+------------+--------------------+---------
+ 1000000003 | Valentina  |                  2 | t
+ 1000000004 | Juan David |                  3 | t
+ 1000000005 | Camila     |                  1 | t
+(3 rows)
+
+-- B2 pasa: registrar un préstamo con el procedimiento del Hito 4 (Sebastián, El Aleph)
+BEGIN
+psql:/scripts/pruebas-permisos.sql:41: NOTICE:  Préstamo 29 registrado: copia 1 de "El Aleph", vence el 2026-12-24
+CALL
+ documento  |  titulo  | estado  | registrado_por 
+------------+----------+---------+----------------
+ 1000000006 | El Aleph | ABIERTO | bibliotecario
+(1 row)
+
+ROLLBACK
+-- B3 falla (TRIGGER del Hito 4 disparado por g08_bibliotecario): Camila está en mora
+psql:/scripts/pruebas-permisos.sql:46: ERROR:  El lector Camila Hernández Torres está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+-- B4 falla (TRIGGER): Juan David ya tiene 3 préstamos abiertos y está en mora
+psql:/scripts/pruebas-permisos.sql:48: ERROR:  El lector Juan David Martínez Ruiz está en mora: debe devolver sus préstamos vencidos antes de pedir otro
+-- B5 pasa: registrar la devolución del préstamo en mora de Camila (sale de la mora)
+BEGIN
+psql:/scripts/pruebas-permisos.sql:53: NOTICE:  Préstamo 10 devuelto con 2 día(s) de retraso
+CALL
+ documento  | en_mora 
+------------+---------
+ 1000000005 | f
+(1 row)
+
+ROLLBACK
+-- B6 falla: permission denied for table prestamo (no puede saltarse el procedimiento)
+psql:/scripts/pruebas-permisos.sql:58: ERROR:  permission denied for table prestamo
+-- B7 falla: permission denied for table libro (la baja es inactivar, no borrar)
+psql:/scripts/pruebas-permisos.sql:60: ERROR:  permission denied for table libro
+-- B8 pasa: inactivar un libro
+BEGIN
+     isbn      | activo 
+---------------+--------
+ 9780000000032 | f
+(1 row)
+
+UPDATE 1
+ROLLBACK
+-- B9 falla: permission denied for table usuario (no ve cuentas ni hashes)
+psql:/scripts/pruebas-permisos.sql:66: ERROR:  permission denied for table usuario
+-- B10 pasa: registrar un lector (la función fija el rol LECTOR)
+BEGIN
+ documento  | nombres | activo | en_mora 
+------------+---------+--------+---------
+ 1000000099 | Laura   | t      | f
+(1 row)
+
+ROLLBACK
+-- B11 falla: la contraseña llega en texto plano (la función exige un hash bcrypt)
+psql:/scripts/pruebas-permisos.sql:75: ERROR:  La contraseña debe llegar con hash bcrypt, nunca en texto plano
+-- B12 falla (regla del grupo): dar de baja a Juan David, que tiene préstamos abiertos
+psql:/scripts/pruebas-permisos.sql:77: ERROR:  El lector Juan David Martínez Ruiz tiene 3 préstamo(s) abierto(s): debe devolverlos antes de darse de baja
+-- B13 falla: permission denied for view reporte_prestamos_en_mora (los reportes son del auditor)
+psql:/scripts/pruebas-permisos.sql:79: ERROR:  permission denied for view reporte_prestamos_en_mora
+-- B14 falla: permission denied for function crear_cuenta (no crea cuentas del personal)
+psql:/scripts/pruebas-permisos.sql:82: ERROR:  permission denied for function crear_cuenta
+RESET
+
+==================== g08_administrador ====================
+SET
+-- A1 pasa: listar las cuentas del personal, sin la columna password
+ id_usuario |   username    |    perfil     | activo 
+------------+---------------+---------------+--------
+         21 | administrador | ADMINISTRADOR | t
+         22 | bibliotecario | BIBLIOTECARIO | t
+         23 | auditor       | AUDITOR       | t
+(3 rows)
+
+-- A2 falla: permission denied for table usuario (SELECT * pide también password)
+psql:/scripts/pruebas-permisos.sql:93: ERROR:  permission denied for table usuario
+-- A3 falla: permission denied for table usuario (la columna password, sola)
+psql:/scripts/pruebas-permisos.sql:95: ERROR:  permission denied for table usuario
+-- A4 pasa: crear una cuenta de BIBLIOTECARIO (creado_por = administrador)
+BEGIN
+ usuario |    perfil     | activo |  creado_por   
+---------+---------------+--------+---------------
+ pedro   | BIBLIOTECARIO | t      | administrador
+(1 row)
+
+ROLLBACK
+-- A5 falla (regla del grupo): el administrador no crea otro ADMINISTRADOR
+psql:/scripts/pruebas-permisos.sql:104: ERROR:  El administrador solo crea cuentas de BIBLIOTECARIO o AUDITOR (perfil recibido: ADMINISTRADOR)
+-- A6 falla: permission denied for table usuario (no cambia perfiles con un UPDATE directo)
+psql:/scripts/pruebas-permisos.sql:106: ERROR:  permission denied for table usuario
+-- A7 pasa: desactivar la cuenta del bibliotecario de prueba (1 fila)
+BEGIN
+    usuario    |    perfil     | activo 
+---------------+---------------+--------
+ bibliotecario | BIBLIOTECARIO | f
+(1 row)
+
+ROLLBACK
+-- A8 pasa sin filas: la cuenta 1 es una lectora, no del personal (la API responde 404)
+ filas 
+-------
+     0
+(1 row)
+
+-- A9 falla: permission denied for table prestamo
+psql:/scripts/pruebas-permisos.sql:114: ERROR:  permission denied for table prestamo
+RESET
+
+==================== g08_auditor ====================
+SET
+-- U1 pasa: los cuatro reportes (21, 2, 3 y 4 filas)
+ reporte_1 | reporte_2 | reporte_3 | reporte_4 
+-----------+-----------+-----------+-----------
+        21 |         2 |         3 |         4
+(1 row)
+
+-- U2 pasa: avisos de mora (Juan David 26 días, Valentina 16, Juan David 6, Camila 2)
+          lector          |        titulo        | dias_mora 
+--------------------------+----------------------+-----------
+ Juan David Martínez Ruiz | Ficciones            |        26
+ Valentina López Díaz     | La sombra del viento |        16
+ Juan David Martínez Ruiz | Cien años de soledad |         6
+ Camila Hernández Torres  | Pedro Páramo         |         2
+(4 rows)
+
+-- U3 falla: permission denied for table prestamo
+psql:/scripts/pruebas-permisos.sql:128: ERROR:  permission denied for table prestamo
+-- U4 falla: permission denied for table usuario
+psql:/scripts/pruebas-permisos.sql:130: ERROR:  permission denied for table usuario
+-- U5 falla: permission denied for view catalogo
+psql:/scripts/pruebas-permisos.sql:132: ERROR:  permission denied for view catalogo
+-- U6 falla: permission denied for table libro (no modifica nada)
+psql:/scripts/pruebas-permisos.sql:134: ERROR:  permission denied for table libro
+RESET
+
+==================== g08_autenticador ====================
+SET
+-- T1 pasa: datos de login de una cuenta (el hash empieza por $2a$10$)
+    usuario    |    perfil     | activo |  hash   
+---------------+---------------+--------+---------
+ bibliotecario | BIBLIOTECARIO | t      | $2a$10$
+(1 row)
+
+-- T2 pasa sin filas: una cuenta que no existe
+ filas 
+-------
+     0
+(1 row)
+
+-- T3 falla: permission denied for table usuario (solo una cuenta a la vez, por la función)
+psql:/scripts/pruebas-permisos.sql:145: ERROR:  permission denied for table usuario
+-- T4 falla: permission denied for view catalogo
+psql:/scripts/pruebas-permisos.sql:147: ERROR:  permission denied for view catalogo
+-- T5 falla: permission denied for function prestamos_de
+psql:/scripts/pruebas-permisos.sql:149: ERROR:  permission denied for function prestamos_de
+RESET
+
+==================== PUBLIC (cualquier rol nuevo) ====================
+-- P1: ningún rol g08 es superusuario ni dueño de tablas (0 filas)
+ relname | dueno 
+---------+-------
+(0 rows)
+
+-- P2: rutinas SECURITY DEFINER del esquema y quién las puede ejecutar (PUBLIC no aparece)
+        rutina         | security_definer |                permisos                 
+-----------------------+------------------+-----------------------------------------
+ actualizar_cuenta     | t                | curso=X/curso g08_administrador=X/curso
+ actualizar_lector     | t                | curso=X/curso g08_bibliotecario=X/curso
+ cambiar_contrasena    | t                | curso=X/curso g08_autenticador=X/curso
+ cambiar_estado_lector | t                | curso=X/curso g08_bibliotecario=X/curso
+ crear_cuenta          | t                | curso=X/curso g08_administrador=X/curso
+ cuenta_para_login     | t                | curso=X/curso g08_autenticador=X/curso
+ prestamos_de          | t                | curso=X/curso g08_lector=X/curso
+ registrar_devolucion  | t                | curso=X/curso g08_bibliotecario=X/curso
+ registrar_lector      | t                | curso=X/curso g08_bibliotecario=X/curso
+ registrar_prestamo    | t                | curso=X/curso g08_bibliotecario=X/curso
+(10 rows)
+

@@ -1,0 +1,267 @@
+# pruebas.http — colección de peticiones de la API (extensión REST Client de VS Code)
+# Abrir este archivo en VS Code con la extensión "REST Client" y hacer clic en "Send Request" sobre cada petición.
+# Primero se corren los cuatro login (guardan el token de cada perfil). La batería completa y automática, con el
+# resultado esperado de cada caso, es pruebas/probar-api.mjs (docker compose exec api npm test).
+
+@api = http://localhost:3000
+
+###########################################################################
+# LOGIN (correr estos primero)
+###########################################################################
+
+# @name loginBiblio
+POST {{api}}/login
+Content-Type: application/json
+
+{ "usuario": "bibliotecario", "contrasena": "Prueba2026*" }
+
+###
+# @name loginAdmin
+POST {{api}}/login
+Content-Type: application/json
+
+{ "usuario": "administrador", "contrasena": "Prueba2026*" }
+
+###
+# @name loginAuditor
+POST {{api}}/login
+Content-Type: application/json
+
+{ "usuario": "auditor", "contrasena": "Prueba2026*" }
+
+###
+# Lectora Valentina: usuario y clave inicial = su documento
+# @name loginLector
+POST {{api}}/login
+Content-Type: application/json
+
+{ "usuario": "1000000003", "contrasena": "1000000003" }
+
+###
+@tBiblio = {{loginBiblio.response.body.$.token}}
+@tAdmin = {{loginAdmin.response.body.$.token}}
+@tAuditor = {{loginAuditor.response.body.$.token}}
+@tLector = {{loginLector.response.body.$.token}}
+
+### Debe fallar: 401, contraseña equivocada (mismo mensaje que con un usuario que no existe)
+POST {{api}}/login
+Content-Type: application/json
+
+{ "usuario": "bibliotecario", "contrasena": "otra" }
+
+### Debe fallar: 401, sin token
+GET {{api}}/libros
+
+###########################################################################
+# LECTOR
+###########################################################################
+
+### Pasa: catálogo (solo activos)
+GET {{api}}/libros?q=borges
+Authorization: Bearer {{tLector}}
+
+### Pasa: un libro
+GET {{api}}/libros/9780000000007
+Authorization: Bearer {{tLector}}
+
+### Pasa: su historial (documento de la sesión): 3 préstamos, uno en mora
+GET {{api}}/mis-prestamos
+Authorization: Bearer {{tLector}}
+
+### Pasa sin filas: la inyección SQL no funciona (consulta parametrizada)
+GET {{api}}/libros?q=%27%20OR%20true%20--
+Authorization: Bearer {{tLector}}
+
+### Debe fallar: 403, un lector no crea libros
+POST {{api}}/libros
+Authorization: Bearer {{tLector}}
+Content-Type: application/json
+
+{ "isbn": "9789580000001", "titulo": "X", "categoria": "Novela", "anio_publicacion": 2000, "autores": ["X"] }
+
+### Debe fallar: 403, los reportes son del auditor
+GET {{api}}/reportes/morosos
+Authorization: Bearer {{tLector}}
+
+###########################################################################
+# BIBLIOTECARIO
+###########################################################################
+
+### Pasa: lectores en mora (3)
+GET {{api}}/lectores?en_mora=true
+Authorization: Bearer {{tBiblio}}
+
+### Pasa: registrar a Laura → 201 (si ya existe: 409)
+POST {{api}}/lectores
+Authorization: Bearer {{tBiblio}}
+Content-Type: application/json
+
+{ "documento": "1000000099", "nombres": "Laura", "apellidos": "Ríos Mejía",
+  "correo": "laura.rios@correo-ejemplo.edu.co", "telefono": "(300) 100-0099" }
+
+### Debe fallar: 409, correo repetido (sin distinguir mayúsculas)
+POST {{api}}/lectores
+Authorization: Bearer {{tBiblio}}
+Content-Type: application/json
+
+{ "documento": "1000000098", "nombres": "Otra", "apellidos": "Persona", "correo": "LAURA.RIOS@correo-ejemplo.edu.co" }
+
+### Debe fallar: 400, correo sin @
+POST {{api}}/lectores
+Authorization: Bearer {{tBiblio}}
+Content-Type: application/json
+
+{ "documento": "1000000097", "nombres": "Otra", "apellidos": "Persona", "correo": "sin-arroba" }
+
+### Pasa: prestar El Aleph a Laura → 201 (procedimiento registrar_prestamo del Hito 4)
+# @name prestamo
+POST {{api}}/prestamos
+Authorization: Bearer {{tBiblio}}
+Content-Type: application/json
+
+{ "documento": "1000000099", "isbn": "9780000000008" }
+
+### Debe fallar: 422, Camila está en mora (trigger prestamo_validar)
+POST {{api}}/prestamos
+Authorization: Bearer {{tBiblio}}
+Content-Type: application/json
+
+{ "documento": "1000000005", "isbn": "9780000000009" }
+
+### Debe fallar: 422, Laura tiene un préstamo abierto y no se puede dar de baja
+DELETE {{api}}/lectores/1000000099
+Authorization: Bearer {{tBiblio}}
+
+### Pasa: devolución → 200 (procedimiento registrar_devolucion)
+POST {{api}}/prestamos/{{prestamo.response.body.$.id_prestamo}}/devolucion
+Authorization: Bearer {{tBiblio}}
+
+### Debe fallar: 422, ya fue devuelto
+POST {{api}}/prestamos/{{prestamo.response.body.$.id_prestamo}}/devolucion
+Authorization: Bearer {{tBiblio}}
+
+### Debe fallar: 400, el id no es un número
+POST {{api}}/prestamos/abc/devolucion
+Authorization: Bearer {{tBiblio}}
+
+### Pasa: dar de baja a Laura (ya sin préstamos) → 204
+DELETE {{api}}/lectores/1000000099
+Authorization: Bearer {{tBiblio}}
+
+### Pasa: agregar un libro con 2 copias → 201 (si ya existe: 409)
+POST {{api}}/libros
+Authorization: Bearer {{tBiblio}}
+Content-Type: application/json
+
+{ "isbn": "978-958-00-0001-1", "titulo": "El coronel no tiene quien le escriba", "categoria": "Novela",
+  "anio_publicacion": 1961, "autores": ["Gabriel García Márquez"], "copias": 2 }
+
+### Debe fallar: 400, ISBN de 10 dígitos
+POST {{api}}/libros
+Authorization: Bearer {{tBiblio}}
+Content-Type: application/json
+
+{ "isbn": "9789580000", "titulo": "Corto", "categoria": "Novela", "anio_publicacion": 1961, "autores": ["X"] }
+
+### Pasa: consultar el libro con sus copias
+GET {{api}}/libros/9789580000011
+Authorization: Bearer {{tBiblio}}
+
+### Pasa: dar de baja el libro → 204
+DELETE {{api}}/libros/9789580000011
+Authorization: Bearer {{tBiblio}}
+
+### Debe fallar: 403, las cuentas son del administrador
+GET {{api}}/cuentas
+Authorization: Bearer {{tBiblio}}
+
+###########################################################################
+# ADMINISTRADOR
+###########################################################################
+
+### Pasa: cuentas del personal (sin hash)
+GET {{api}}/cuentas
+Authorization: Bearer {{tAdmin}}
+
+### Debe fallar: 400, contraseña corta
+POST {{api}}/cuentas
+Authorization: Bearer {{tAdmin}}
+Content-Type: application/json
+
+{ "usuario": "pedro", "contrasena": "corta", "perfil": "BIBLIOTECARIO", "documento": "3000000010",
+  "nombres": "Pedro", "apellidos": "Pérez Gil", "correo": "pedro.perez@correo-ejemplo.edu.co" }
+
+### Debe fallar: 422, el administrador no crea otro ADMINISTRADOR
+POST {{api}}/cuentas
+Authorization: Bearer {{tAdmin}}
+Content-Type: application/json
+
+{ "usuario": "pedro", "contrasena": "pedro-segura-1", "perfil": "ADMINISTRADOR", "documento": "3000000010",
+  "nombres": "Pedro", "apellidos": "Pérez Gil", "correo": "pedro.perez@correo-ejemplo.edu.co" }
+
+### Pasa: crear una cuenta de bibliotecario → 201, sin el hash (si ya existe: 409)
+# @name cuenta
+POST {{api}}/cuentas
+Authorization: Bearer {{tAdmin}}
+Content-Type: application/json
+
+{ "usuario": "pedro", "contrasena": "pedro-segura-1", "perfil": "BIBLIOTECARIO", "documento": "3000000010",
+  "nombres": "Pedro", "apellidos": "Pérez Gil", "correo": "pedro.perez@correo-ejemplo.edu.co" }
+
+### Pasa: pedro inicia sesión → 200, perfil bibliotecario
+POST {{api}}/login
+Content-Type: application/json
+
+{ "usuario": "pedro", "contrasena": "pedro-segura-1" }
+
+### Pasa: desactivar la cuenta de pedro → 200
+PATCH {{api}}/cuentas/{{cuenta.response.body.$.id_usuario}}
+Authorization: Bearer {{tAdmin}}
+Content-Type: application/json
+
+{ "activo": false }
+
+### Debe fallar: 401, la cuenta desactivada no entra
+POST {{api}}/login
+Content-Type: application/json
+
+{ "usuario": "pedro", "contrasena": "pedro-segura-1" }
+
+### Debe fallar: 404, la cuenta 1 es de una lectora (no del personal)
+PATCH {{api}}/cuentas/1
+Authorization: Bearer {{tAdmin}}
+Content-Type: application/json
+
+{ "activo": false }
+
+###########################################################################
+# AUDITOR
+###########################################################################
+
+### Pasa: los reportes disponibles
+GET {{api}}/reportes
+Authorization: Bearer {{tAuditor}}
+
+### Pasa: reporte 1
+GET {{api}}/reportes/libros-mas-prestados
+Authorization: Bearer {{tAuditor}}
+
+### Pasa: reporte 2
+GET {{api}}/reportes/lectores-que-mas-leen
+Authorization: Bearer {{tAuditor}}
+
+### Pasa: reporte 3
+GET {{api}}/reportes/morosos
+Authorization: Bearer {{tAuditor}}
+
+### Pasa: reporte 4 (para enviar la notificación)
+GET {{api}}/reportes/prestamos-en-mora
+Authorization: Bearer {{tAuditor}}
+
+### Debe fallar: 404, reporte que no existe (lista blanca)
+GET {{api}}/reportes/libros
+Authorization: Bearer {{tAuditor}}
+
+### Debe fallar: 403, el auditor no ve lectores
+GET {{api}}/lectores
+Authorization: Bearer {{tAuditor}}

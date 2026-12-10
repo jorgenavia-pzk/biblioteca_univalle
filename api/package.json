@@ -1,0 +1,22 @@
+{
+  "name": "api-biblioteca-g08",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API REST del sistema de biblioteca (proyecto final de Bases de Datos, Univalle, grupo 08): Express + PostgreSQL con un rol por perfil",
+  "type": "module",
+  "main": "src/servidor.js",
+  "scripts": {
+    "start": "node src/servidor.js",
+    "dev": "node --watch src/servidor.js",
+    "test": "node pruebas/probar-api.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^5.1.0",
+    "pg": "^8.13.1",
+    "swagger-jsdoc": "^6.2.8"
+  }
+}
