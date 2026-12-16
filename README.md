@@ -238,6 +238,8 @@ postgres/init/              01 esquema, 02 programación, 03 reportes, 04 API, 0
 postgres/scripts/           cargas, datos de prueba, reportes, programación, api.sql, roles.sql y sus pruebas
 postgres/scripts/datos/     CSV (semilla del curso y propios)
 api/                        Hito 5: API REST (Node.js + Express + pg), documentación OpenAPI y pruebas
+api/public/                 Hito 6: la interfaz gráfica (HTML, CSS y JavaScript), servida por la API en http://localhost:3000/
+SUSTENTACION.md             Hito 6: guion de la demostración y preguntas de repaso
 pgadmin/                    versiones de los scripts para pegar en el Query Tool
 salidas/                    salidas reales de psql
 ```
@@ -430,7 +432,69 @@ api/
 │   ├── validar.js          chequeos de forma de la petición (400)
 │   ├── openapi.js          definición OpenAPI y página de Scalar
 │   └── rutas/              sesion, libros, lectores, prestamos, reportes, cuentas (cada ruta con su comentario @openapi)
-├── public/                 aquí va la GUI (Hito 6): la sirve la misma API en http://localhost:3000/
+├── public/                 la GUI (Hito 6): la sirve la misma API en http://localhost:3000/
 ├── pruebas/probar-api.mjs  batería automática (npm test)
 └── pruebas.http            colección para REST Client
 ```
+
+## Interfaz gráfica (Hito 6)
+
+La GUI es una aplicación web hecha con HTML, CSS y JavaScript del navegador (módulos ES), sin frameworks ni paso de compilación. Vive en `api/public/` y la sirve la misma API, así que **no hay que instalar nada más**: si la API está arriba, la GUI también.
+
+```
+Navegador (api/public) ──fetch: HTTP + JSON + token──▶ API (Express) ──rol del perfil──▶ PostgreSQL
+```
+
+- **La GUI no tiene credenciales de la base.** Solo conoce la dirección de la API. Para cada acción hace un `fetch` a un endpoint del Hito 5 con el token de la sesión en el encabezado `Authorization: Bearer …`.
+- **El token se guarda en `sessionStorage`**: se borra al cerrar la pestaña. Si la API responde 401 (sesión cerrada o vencida), la GUI vuelve sola al inicio de sesión.
+- **El menú de cada perfil es solo comodidad, no seguridad.** Si un lector escribe a mano `#/cuentas`, la API responde 403 y la GUI muestra ese mensaje. Quien decide es la API (perfil por ruta) y, detrás, la base (permisos del rol).
+- **Las reglas del negocio las aplica la base, no la GUI.** Si el préstamo no se puede hacer (lector en mora, ya tiene 3 libros, está dado de baja, no quedan copias), el trigger del Hito 4 lo rechaza, la API responde 422 y la GUI muestra el mensaje de la base tal cual.
+- **Todo texto que llega de la API se pinta como texto** (`textContent`, nunca `innerHTML`): un título de libro con `<script>` se ve como texto y no se ejecuta.
+
+### Abrirla
+
+```powershell
+docker compose up -d postgres
+docker compose up -d api
+```
+
+Abre **http://localhost:3000** en el navegador. En la pantalla de inicio, **Cuentas de prueba** rellena el formulario con la cuenta de cada perfil (son las de la tabla de arriba). Si después de un `git pull` la página se ve como antes, recárgala con **Ctrl + F5**.
+
+### Qué puede hacer cada perfil
+
+| Perfil | Pantallas | Qué hace |
+|---|---|---|
+| Lector | Catálogo, Mis préstamos | Busca libros (título, autor o ISBN, por categoría, solo disponibles), ve sus préstamos con el estado de cada uno y un aviso si tiene alguno en mora. |
+| Bibliotecario | Préstamos, Libros, Lectores | Presta y recibe devoluciones (pestañas Abiertos, En mora, Devueltos, Todos; búsqueda por documento o ISBN). Agrega y edita libros, agrega copias, cambia la condición de una copia (buena, dañada, perdida), da de baja y reactiva. Registra, edita, da de baja y reactiva lectores, y ve el historial de cada uno. |
+| Administrador | Cuentas | Crea cuentas de bibliotecario y de auditor, les pone una contraseña nueva, las desactiva y las reactiva. |
+| Auditor | Reportes | Ve los 4 reportes calculados en el momento, los descarga en CSV (se abre en Excel) y los imprime. |
+| Todos | Mi contraseña | Cambian su propia contraseña. |
+
+### Pruebas de la GUI
+
+`api/pruebas/H6-pruebas-gui.md` tiene los 51 casos que se probaron en el navegador, por perfil, con el resultado esperado de cada uno. Incluyen los rechazos de la base (préstamo a un lector en mora, baja de un lector con préstamos abiertos), los errores 400, 403 y 409 mostrados en pantalla, la búsqueda `' OR true --` y el cierre de sesión desde la API. La batería de la API (`docker compose exec api npm test`) sigue en 90 de 90.
+
+### Estructura de la GUI
+
+```
+api/public/
+├── index.html              la única página: carga css/app.css y js/app.js
+├── css/app.css             estilos (colores, tablas, sellos de estado, formularios, vista de celular, impresión)
+├── img/icono.svg           ícono de la pestaña
+└── js/
+    ├── api.js              fetch a la API: token, errores (ErrorApi con el código HTTP) y sesión
+    ├── ui.js               piezas comunes: tablas, formularios, diálogos, avisos, fechas, CSV
+    ├── app.js              arranque: inicio de sesión, menú del perfil y rutas (#/libros, #/lectores/123…)
+    └── vistas/             una pantalla por archivo: login, catalogo, mis-prestamos, prestamos,
+                            libros, lectores, cuentas, reportes, mi-cuenta
+```
+
+### Si algo falla
+
+| Síntoma | Qué hacer |
+|---|---|
+| El navegador dice que no puede abrir `localhost:3000` | La API no está arriba: `docker compose up -d api` y revisa `docker compose logs api`. |
+| Sale *No se pudo conectar con la API* | La API se cayó mientras la página estaba abierta: igual que arriba, y recarga. |
+| *Usuario o contraseña incorrectos* con una cuenta de prueba | La base no tiene los datos de prueba: corre `datos-prueba.sql` (paso 3). |
+| La página se ve como una versión vieja | **Ctrl + F5**. |
+| Los préstamos de prueba ya no coinciden con lo esperado | `docker compose exec postgres psql -U curso -d curso -f /scripts/datos-prueba.sql` los deja como al principio. |
